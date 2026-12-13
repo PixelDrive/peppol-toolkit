@@ -36,11 +36,11 @@ export function readUblFields(element: Element): Record<string, unknown> {
     let pendingText = '';
 
     for (let child = element.firstChild; child; child = child.nextSibling) {
-        if (child.nodeType === child.TEXT_NODE) {
+        if (
+            child.nodeType === child.TEXT_NODE ||
+            child.nodeType === child.CDATA_SECTION_NODE
+        ) {
             pendingText += child.nodeValue ?? '';
-        } else if (child.nodeType === child.CDATA_SECTION_NODE) {
-            text += pendingText.trim() + (child.nodeValue ?? '');
-            pendingText = '';
         } else if (child.nodeType === child.ELEMENT_NODE) {
             text += pendingText.trim();
             pendingText = '';
