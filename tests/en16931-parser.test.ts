@@ -120,19 +120,22 @@ describe('EN 16931 parser', () => {
         expect(toolkit.en16931UBLToInvoice(xml).payeeParty).toEqual(payeeParty);
     });
 
-    it('preserves note whitespace around XML comments and in CDATA', () => {
+    it.each([
+        [
+            'Part A <!-- comment --> remains<![CDATA[ & more]]>',
+            'Part A  remains & more',
+        ],
+        ['Hello <![CDATA[&]]> World', 'Hello & World'],
+        ['  Part A <![CDATA[Part B]]> Part C  ', 'Part A Part B Part C'],
+        ['<![CDATA[ Part A]]>  <![CDATA[Part B ]]>', 'Part A  Part B'],
+    ])('preserves internal note whitespace in %s', (markup, content) => {
         const xml = toolkit
             .invoiceToEn16931UBL({
                 ...exampleEn16931Invoice,
                 note: [{ content: 'Example' }],
             })
-            .replace(
-                '>Example</cbc:Note>',
-                '>Part A <!-- comment --> remains<![CDATA[ & more]]></cbc:Note>'
-            );
-        expect(toolkit.en16931UBLToInvoice(xml).note).toEqual([
-            { content: 'Part A  remains & more' },
-        ]);
+            .replace('>Example</cbc:Note>', `>${markup}</cbc:Note>`);
+        expect(toolkit.en16931UBLToInvoice(xml).note).toEqual([{ content }]);
     });
 
     it('reads a document starting with a UTF-8 BOM or whitespace', () => {
