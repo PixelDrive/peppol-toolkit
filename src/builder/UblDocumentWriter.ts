@@ -106,18 +106,14 @@ export class UblDocumentWriter {
      */
     private __assertRequiredHeaderFields(
         docType: 'invoice' | 'creditNote',
-        id: string,
-        typeCode: number,
-        currencyCode: CurrencyCode
+        id: unknown,
+        typeCode: unknown,
+        currencyCode: unknown
     ) {
         if (typeof id !== 'string' || id.trim() === '') {
             throw new TypeError(`Missing required ${docType}.ID (BT-1)`);
         }
-        if (
-            typeCode === undefined ||
-            typeCode === null ||
-            Number.isNaN(typeCode)
-        ) {
+        if (typeof typeCode !== 'number' || Number.isNaN(typeCode)) {
             const field =
                 docType === 'invoice'
                     ? 'invoiceTypeCode'
