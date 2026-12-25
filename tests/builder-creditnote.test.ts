@@ -102,6 +102,74 @@ describe('Creditnote Builder', () => {
         expect(creditNoteXML).not.toContain('<cbc:PayableRoundingAmount');
     });
 
+    it('should include all mandatory zero amounts in LegalMonetaryTotal and round-trip cleanly', () => {
+        const zeroCreditNote = {
+            ...basicCreditNote,
+            creditNoteLines: basicCreditNote.creditNoteLines.map((line) => ({
+                ...line,
+                price: 0,
+                lineExtensionAmount: 0,
+            })),
+            taxTotal: [
+                {
+                    taxAmountCurrency: 'EUR' as const,
+                    taxAmount: 0,
+                    subTotals: [
+                        {
+                            taxableAmount: 0,
+                            taxAmount: 0,
+                            taxCategory: {
+                                categoryCode: 'S' as const,
+                                percent: 21,
+                            },
+                        },
+                    ],
+                },
+            ],
+            legalMonetaryTotal: {
+                currency: 'EUR' as const,
+                lineExtensionAmount: 0,
+                taxExclusiveAmount: 0,
+                taxInclusiveAmount: 0,
+                allowanceTotalAmount: 0,
+                chargeTotalAmount: 0,
+                prepaidAmount: 0,
+                payableRoundingAmount: 0,
+                payableAmount: 0,
+            },
+        };
+
+        const creditNoteXML = toolkit.creditNoteToPeppolUBL(zeroCreditNote);
+        const monetaryTotalMatch = creditNoteXML.match(
+            /<cac:LegalMonetaryTotal>[\s\S]*?<\/cac:LegalMonetaryTotal>/
+        );
+        expect(monetaryTotalMatch).not.toBeNull();
+        const monetaryTotalXml = monetaryTotalMatch![0];
+
+        expect(monetaryTotalXml).toContain(
+            '<cbc:LineExtensionAmount currencyID="EUR">0.00</cbc:LineExtensionAmount>'
+        );
+        expect(monetaryTotalXml).toContain(
+            '<cbc:TaxExclusiveAmount currencyID="EUR">0.00</cbc:TaxExclusiveAmount>'
+        );
+        expect(monetaryTotalXml).toContain(
+            '<cbc:TaxInclusiveAmount currencyID="EUR">0.00</cbc:TaxInclusiveAmount>'
+        );
+        expect(monetaryTotalXml).toContain(
+            '<cbc:PayableAmount currencyID="EUR">0.00</cbc:PayableAmount>'
+        );
+        expect(monetaryTotalXml).not.toContain('<cbc:AllowanceTotalAmount');
+        expect(monetaryTotalXml).not.toContain('<cbc:ChargeTotalAmount');
+        expect(monetaryTotalXml).not.toContain('<cbc:PrepaidAmount');
+        expect(monetaryTotalXml).not.toContain('<cbc:PayableRoundingAmount');
+
+        const parsed = toolkit.peppolUBLToCreditNote(creditNoteXML);
+        expect(parsed.legalMonetaryTotal.lineExtensionAmount).toBe(0);
+        expect(parsed.legalMonetaryTotal.taxExclusiveAmount).toBe(0);
+        expect(parsed.legalMonetaryTotal.taxInclusiveAmount).toBe(0);
+        expect(parsed.legalMonetaryTotal.payableAmount).toBe(0);
+    });
+
     it('should not nest cac:Party inside specialized party nodes', () => {
         const creditNoteXML = toolkit.creditNoteToPeppolUBL({
             ...basicCreditNote,
