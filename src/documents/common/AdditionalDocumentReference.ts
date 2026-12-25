@@ -25,5 +25,26 @@ export const additionalDocumentReferenceSchema = z.object({
             /** External document URL */
             externalReference: z.string().optional(),
         })
+        .superRefine((attachment, ctx) => {
+            if (!attachment.embeddedDocumentBinaryObject) {
+                return;
+            }
+            if (!attachment.mimeCode || attachment.mimeCode.trim() === '') {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['mimeCode'],
+                    message:
+                        'mimeCode is required when embeddedDocumentBinaryObject is provided (EN 16931 BR-CL-24)',
+                });
+            }
+            if (!attachment.filename || attachment.filename.trim() === '') {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['filename'],
+                    message:
+                        'filename is required when embeddedDocumentBinaryObject is provided',
+                });
+            }
+        })
         .optional(),
 });
