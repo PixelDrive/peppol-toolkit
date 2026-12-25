@@ -861,17 +861,20 @@ export class UblDocumentWriter {
             ...this.__buildAmount(
                 'LineExtensionAmount',
                 total.lineExtensionAmount,
-                total.lineExtensionAmountCurrency ?? currency
+                total.lineExtensionAmountCurrency ?? currency,
+                true
             ),
             ...this.__buildAmount(
                 'TaxExclusiveAmount',
                 total.taxExclusiveAmount,
-                total.taxExclusiveAmountCurrency ?? currency
+                total.taxExclusiveAmountCurrency ?? currency,
+                true
             ),
             ...this.__buildAmount(
                 'TaxInclusiveAmount',
                 total.taxInclusiveAmount,
-                total.taxInclusiveAmountCurrency ?? currency
+                total.taxInclusiveAmountCurrency ?? currency,
+                true
             ),
             ...this.__buildAmount(
                 'AllowanceTotalAmount',
