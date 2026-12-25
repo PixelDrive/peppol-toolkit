@@ -13,6 +13,38 @@ import { z } from 'zod';
 import { isNullish } from '../helpers/isNullish';
 import { formatAmount } from '../helpers/formatAmount';
 
+function buildEmbeddedBinaryObject(
+    refId: string,
+    attachment: NonNullable<
+        NonNullable<
+            En16931Invoice['additionalDocumentReference']
+        >[number]['attachment']
+    >
+) {
+    if (!attachment.embeddedDocumentBinaryObject) {
+        return {};
+    }
+    if (!attachment.mimeCode || attachment.mimeCode.trim() === '') {
+        throw new TypeError(
+            `Missing required mimeCode for embedded attachment in additionalDocumentReference "${refId}" (EN 16931 BR-CL-24)`
+        );
+    }
+    if (!attachment.filename || attachment.filename.trim() === '') {
+        throw new TypeError(
+            `Missing required filename for embedded attachment in additionalDocumentReference "${refId}"`
+        );
+    }
+    return {
+        'cbc:EmbeddedDocumentBinaryObject': {
+            '#text': attachment.embeddedDocumentBinaryObject,
+            ...XMLAttributes({
+                mimeCode: attachment.mimeCode,
+                filename: attachment.filename,
+            }),
+        },
+    };
+}
+
 /**
  * Identifiers written at the top of a UBL document
  */
@@ -72,10 +104,39 @@ export class UblDocumentWriter {
      * @param identifiers The customization and profile identifiers of the document
      * @returns The invoice in UBL format as an object
      */
+    private __assertRequiredHeaderFields(
+        docType: 'invoice' | 'creditNote',
+        id: unknown,
+        typeCode: unknown,
+        currencyCode: unknown
+    ) {
+        if (typeof id !== 'string' || id.trim() === '') {
+            throw new TypeError(`Missing required ${docType}.ID (BT-1)`);
+        }
+        if (typeof typeCode !== 'number' || Number.isNaN(typeCode)) {
+            const field =
+                docType === 'invoice'
+                    ? 'invoiceTypeCode'
+                    : 'creditNoteTypeCode';
+            throw new TypeError(`Missing required ${docType}.${field} (BT-3)`);
+        }
+        if (typeof currencyCode !== 'string' || currencyCode.trim() === '') {
+            throw new TypeError(
+                `Missing required ${docType}.documentCurrencyCode (BT-5)`
+            );
+        }
+    }
+
     private __buildInvoice(
         invoice: En16931Invoice,
         identifiers: UblDocumentIdentifiers
     ) {
+        this.__assertRequiredHeaderFields(
+            'invoice',
+            invoice.ID,
+            invoice.invoiceTypeCode,
+            invoice.documentCurrencyCode
+        );
         return {
             ...this.__xmlHeader,
             Invoice: {
@@ -277,6 +338,12 @@ export class UblDocumentWriter {
         creditNote: En16931CreditNote,
         identifiers: UblDocumentIdentifiers
     ) {
+        this.__assertRequiredHeaderFields(
+            'creditNote',
+            creditNote.ID,
+            creditNote.creditNoteTypeCode,
+            creditNote.documentCurrencyCode
+        );
         return {
             ...this.__xmlHeader,
             CreditNote: {
@@ -292,7 +359,7 @@ export class UblDocumentWriter {
                 'cbc:UBLVersionID': '2.1',
                 'cbc:CustomizationID': identifiers.customizationID,
                 'cbc:ProfileID': identifiers.profileID,
-                'cbc:ID': creditNote.ID || 'AUTOGENERATE',
+                'cbc:ID': creditNote.ID,
                 'cbc:IssueDate': getDateString(creditNote.issueDate),
                 ...(creditNote.taxPointDate
                     ? {
@@ -301,14 +368,13 @@ export class UblDocumentWriter {
                           ),
                       }
                     : {}),
-                'cbc:CreditNoteTypeCode': creditNote.creditNoteTypeCode ?? 381,
+                'cbc:CreditNoteTypeCode': creditNote.creditNoteTypeCode,
                 ...(creditNote.note && creditNote.note.length > 0
                     ? {
                           'cbc:Note': this.__buildNotes(creditNote.note),
                       }
                     : {}),
-                'cbc:DocumentCurrencyCode':
-                    creditNote.documentCurrencyCode || 'EUR',
+                'cbc:DocumentCurrencyCode': creditNote.documentCurrencyCode,
                 ...(creditNote.taxCurrencyCode
                     ? {
                           'cbc:TaxCurrencyCode': creditNote.taxCurrencyCode,
@@ -1095,21 +1161,7 @@ export class UblDocumentWriter {
             ...(ref.attachment
                 ? {
                       'cac:Attachment': {
-                          ...(ref.attachment.embeddedDocumentBinaryObject
-                              ? {
-                                    'cbc:EmbeddedDocumentBinaryObject': {
-                                        '#text':
-                                            ref.attachment
-                                                .embeddedDocumentBinaryObject,
-                                        ...XMLAttributes({
-                                            mimeCode:
-                                                ref.attachment.mimeCode ?? '',
-                                            filename:
-                                                ref.attachment.filename ?? '',
-                                        }),
-                                    },
-                                }
-                              : {}),
+                          ...buildEmbeddedBinaryObject(ref.id, ref.attachment),
                           ...(ref.attachment.externalReference
                               ? {
                                     'cac:ExternalReference': {
