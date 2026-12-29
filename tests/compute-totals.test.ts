@@ -6,6 +6,27 @@ const computePeppolTotals = PeppolToolkit.computeTotals;
 
 describe('computePeppolTotals', () => {
     describe('single item', () => {
+        it('keeps invoice totals independent of global Decimal settings', () => {
+            const { precision, rounding } = Decimal;
+            try {
+                Decimal.set({ precision: 5, rounding: Decimal.ROUND_DOWN });
+                const totals = computePeppolTotals([
+                    {
+                        price: new Decimal('12345.67'),
+                        quantity: 1,
+                        taxPercent: 21,
+                    },
+                ]);
+                expect(totals.baseAmount.toString()).toBe('12345.67');
+                expect(totals.taxAmount.toString()).toBe('2592.59');
+                expect(totals.totalAmount.toString()).toBe('14938.26');
+                expect(Decimal.precision).toBe(5);
+                expect(Decimal.rounding).toBe(Decimal.ROUND_DOWN);
+            } finally {
+                Decimal.set({ precision, rounding });
+            }
+        });
+
         it('computes correct totals for a simple item', () => {
             const { baseAmount, taxAmount, totalAmount } = computePeppolTotals([
                 { price: 10, quantity: 1, taxPercent: 21 },
